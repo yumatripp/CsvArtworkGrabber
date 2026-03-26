@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSV Artwork Grabber 1.0.1</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f4f4f5;
+      color: #18181b;
+    }
+    .app {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 20px;
+    }
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 20px;
+    }
+    .card {
+      background: white;
+      border: 1px solid #e4e4e7;
+      border-radius: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      padding: 20px;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: 28px; margin-bottom: 12px; }
+    h2 { font-size: 22px; margin-bottom: 12px; }
+    .field { display: grid; gap: 8px; margin-bottom: 16px; }
+    label { font-weight: 600; font-size: 14px; }
+    input[type="text"], input[type="password"], .search-input {
+      width: 100%;
+      border: 1px solid #d4d4d8;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      background: white;
+    }
+    .button-row, .badge-row, .mode-row, .preview-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    button {
+      border: 1px solid #d4d4d8;
+      background: white;
+      color: #18181b;
+      border-radius: 14px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #18181b;
+      color: white;
+      border-color: #18181b;
+    }
+    button.secondary {
+      background: #f4f4f5;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .status {
+      border: 1px solid #e4e4e7;
+      background: #fafafa;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 14px;
+      color: #3f3f46;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #d4d4d8;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      background: #fafafa;
+    }
+    .badge.dark {
+      background: #18181b;
+      color: white;
+      border-color: #18181b;
+    }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .art-box {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 1px solid #e4e4e7;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #f4f4f5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #71717a;
+      text-align: center;
+      padding: 16px;
+    }
+    .art-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .songs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .songs-grid {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 20px;
+    }
+    .song-list {
+      border: 1px solid #e4e4e7;
+      border-radius: 18px;
+      background: white;
+      height: 560px;
+      overflow: auto;
+      padding: 8px;
+    }
+    .song-item {
+      width: 100%;
+      text-align: left;
+      border: 1px solid #e4e4e7;
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 8px;
+      background: white;
+    }
+    .song-item.active {
+      background: #f4f4f5;
+      border-color: #18181b;
+    }
+    .song-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .song-meta {
+      font-size: 14px;
+      color: #52525b;
+      margin-bottom: 4px;
+    }
+    .song-album {
+      font-size: 14px;
+      color: #71717a;
+    }
+    .side-info {
+      border: 1px solid #e4e4e7;
+      border-radius: 18px;
+      background: white;
+      padding: 16px;
+    }
+    .columns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .muted { color: #71717a; font-size: 14px; }
+    .detail-line { margin-bottom: 8px; font-size: 14px; color: #3f3f46; word-break: break-word; }
+    .detail-line strong { color: #18181b; }
+    .empty {
+      border: 1px dashed #d4d4d8;
+      border-radius: 18px;
+      padding: 40px 20px;
+      text-align: center;
+      color: #71717a;
+      background: #fafafa;
+    }
+    .hidden { display: none; }
+    @media (max-width: 1000px) {
+      .top-grid, .songs-grid, .preview-grid { grid-template-columns: 1fr; }
+      .songs-header { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-grid">
+      <div class="card">
+        <h1>CSV Artwork Grabber 1.0.1</h1>
+
+        <div class="field">
+          <label for="token">Discogs personal access token</label>
+          <input id="token" type="password" placeholder="Paste your Discogs token" />
+          <div class="muted">Stored only in this browser session.</div>
+        </div>
+
+        <div class="field">
+          <label for="ua">User-Agent</label>
+          <input id="ua" type="text" value="CSVArtworkGrabber/1.0.1 +https://example.local" />
+        </div>
+
+        <div class="field">
+          <label>CSV file</label>
+          <div class="button-row">
+            <input id="csvFile" type="file" accept=".csv,text/csv" class="hidden" />
+            <button id="loadBtn" class="primary">Load CSV</button>
+            <button id="exportBtn" class="secondary">Export CSV</button>
+            <button id="clearBtn">Clear cache</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Discogs search mode</label>
+          <div class="mode-row">
+            <button id="modeRelease" class="primary">Release</button>
+            <button id="modeMaster">Master</button>
+          </div>
+        </div>
+
+        <div id="status" class="status">Load a CSV, select a song, and fetch artwork from Discogs.</div>
+
+        <div class="badge-row" style="margin-top: 14px;">
+          <div class="badge">Rows: <span id="rowsCount">0</span></div>
+          <div class="badge">Visible: <span id="visibleCount">0</span></div>
+          <div class="badge">Albums cached: <span id="cacheCount">0</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Album artwork preview</h2>
+        <div id="previewEmpty" class="empty">Load a CSV and select a row to preview the album image here.</div>
+
+        <div id="previewArea" class="preview-grid hidden">
+          <div class="art-box" id="artBox">
+            <div>No artwork yet</div>
+          </div>
+          <div>
+            <div id="trackTitle" style="font-size: 28px; font-weight: 700; margin-bottom: 6px;"></div>
+            <div id="artistAlbum" style="font-size: 16px; color: #52525b; margin-bottom: 12px;"></div>
+            <div id="previewBadges" class="badge-row" style="margin-bottom: 14px;"></div>
+            <div id="previewDetails"></div>
+            <div class="preview-actions" style="margin-top: 18px;">
+              <button id="fetchOneBtn" class="primary">Fetch artwork for this album</button>
+              <button id="fetchVisibleBtn" class="secondary">Fetch visible albums</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="songs-header">
+        <h2 style="margin-bottom: 0;">Songs</h2>
+        <input id="search" class="search-input" type="text" placeholder="Search artist, album, track, bpm, key" />
+      </div>
+
+      <div class="songs-grid">
+        <div id="songList" class="song-list"></div>
+        <div class="side-info">
+          <div style="font-size: 14px; font-weight: 700; color: #52525b; margin-bottom: 10px;">Detected columns</div>
+          <div id="columns" class="columns"></div>
+          <div class="muted">
+            Recommended CSV columns: <strong>Artist</strong>, <strong>Album</strong>, <strong>Track</strong> or <strong>Song</strong>, plus optional <strong>BPM</strong> and <strong>Key</strong>. This app uses a single <strong>Artwork</strong> column.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      csvFileName: 'library.csv',
+      headers: [],
+      records: [],
+      filteredRecords: [],
+      selectedIndex: 0,
+      artCache: {},
+      fetchMode: 'release',
+      busyAlbumKey: ''
+    };
+
+    const els = {
+      token: document.getElementById('token'),
+      ua: document.getElementById('ua'),
+      csvFile: document.getElementById('csvFile'),
+      loadBtn: document.getElementById('loadBtn'),
+      exportBtn: document.getElementById('exportBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      modeRelease: document.getElementById('modeRelease'),
+      modeMaster: document.getElementById('modeMaster'),
+      status: document.getElementById('status'),
+      rowsCount: document.getElementById('rowsCount'),
+      visibleCount: document.getElementById('visibleCount'),
+      cacheCount: document.getElementById('cacheCount'),
+      previewEmpty: document.getElementById('previewEmpty'),
+      previewArea: document.getElementById('previewArea'),
+      artBox: document.getElementById('artBox'),
+      trackTitle: document.getElementById('trackTitle'),
+      artistAlbum: document.getElementById('artistAlbum'),
+      previewBadges: document.getElementById('previewBadges'),
+      previewDetails: document.getElementById('previewDetails'),
+      fetchOneBtn: document.getElementById('fetchOneBtn'),
+      fetchVisibleBtn: document.getElementById('fetchVisibleBtn'),
+      search: document.getElementById('search'),
+      songList: document.getElementById('songList'),
+      columns: document.getElementById('columns')
+    };
+
+    function setStatus(message) {
+      els.status.textContent = message;
+    }
+
+    function parseCsv(text) {
+      const rows = [];
+      let current = '';
+      let row = [];
+      let insideQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+
+        if (char === '"') {
+          if (insideQuotes && next === '"') {
+            current += '"';
+            i++;
+          } else {
+            insideQuotes = !insideQuotes;
+          }
+        } else if (char === ',' && !insideQuotes) {
+          row.push(current);
+          current = '';
+        } else if ((char === '\n' || char === '\r') && !insideQuotes) {
+          if (char === '\r' && next === '\n') i++;
+          if (current.length > 0 || row.length > 0) {
+            row.push(current);
+            rows.push(row);
+            row = [];
+            current = '';
+          }
+        } else {
+          current += char;
+        }
+      }
+
+      if (current.length > 0 || row.length > 0) {
+        row.push(current);
+        rows.push(row);
+      }
+
+      if (!rows.length) return { headers: [], records: [] };
+
+      const headers = rows[0].map(h => h.trim());
+      const records = rows.slice(1)
+        .filter(r => r.some(cell => String(cell || '').trim() !== ''))
+        .map((r, index) => {
+          const obj = { _row: index + 2 };
+          headers.forEach((header, i) => {
+            obj[header] = (r[i] ?? '').trim();
+          });
+          return obj;
+        });
+
+      return { headers, records };
+    }
+
+    function escapeCsvValue(value) {
+      const str = String(value ?? '');
+      if (/[",\n]/.test(str)) return '"' + str.replace(/"/g, '""') + '"';
+      return str;
+    }
+
+    function toCsv(headers, records) {
+      const lines = [headers.map(escapeCsvValue).join(',')];
+      records.forEach(record => {
+        lines.push(headers.map(h => escapeCsvValue(record[h] ?? '')).join(','));
+      });
+      return lines.join('\n');
+    }
+
+    function normalizeHeaderMap(headers) {
+      const map = {};
+      headers.forEach(header => {
+        map[header.toLowerCase().trim()] = header;
+      });
+      return map;
+    }
+
+    function getValue(record, headerMap, options) {
+      for (const option of options) {
+        const actual = headerMap[option.toLowerCase()];
+        if (actual && record[actual] !== undefined) return record[actual];
+      }
+      return '';
+    }
+
+    function buildAlbumKey(artist, album) {
+      return ((artist || 'Unknown Artist') + '__' + (album || 'Unknown Album')).toLowerCase();
+    }
+
+    function getArtworkHeaderName(headers) {
+      const existing = headers.find(h => h.toLowerCase().trim() === 'artwork');
+      return existing || 'Artwork';
+    }
+
+    function ensureArtworkColumn(existingHeaders) {
+      const artworkHeader = getArtworkHeaderName(existingHeaders);
+      if (existingHeaders.some(h => h === artworkHeader)) return existingHeaders;
+      return [...existingHeaders, artworkHeader];
+    }
+
+    function getEnrichedRecords() {
+      const headerMap = normalizeHeaderMap(state.headers);
+      return state.records.map(record => {
+        const artist = getValue(record, headerMap, ['Artist', 'Album Artist', 'artist']);
+        const album = getValue(record, headerMap, ['Album']);
+        const track = getValue(record, headerMap, ['Track', 'Song', 'Title', 'FileName', 'file name', 'filename']);
+        const bpm = getValue(record, headerMap, ['BPM']);
+        const key = getValue(record, headerMap, ['Key']);
+        const artwork = getValue(record, headerMap, ['Artwork']);
+        return {
+          ...record,
+          _artist: artist,
+          _album: album,
+          _track: track,
+          _bpm: bpm,
+          _key: key,
+          _artwork: artwork,
+          _albumKey: buildAlbumKey(artist, album)
+        };
+      });
+    }
+
+    function getFilteredRecords() {
+      const term = els.search.value.trim().toLowerCase();
+      const enriched = getEnrichedRecords();
+      if (!term) return enriched;
+      return enriched.filter(record =>
+        [record._artist, record._album, record._track, record._bpm, record._key]
+          .join(' ')
+          .toLowerCase()
+          .includes(term)
+      );
+    }
+
+    function getSelectedRecord() {
+      return state.filteredRecords[state.selectedIndex] || state.filteredRecords[0] || null;
+    }
+
+    function updateCounts() {
+      els.rowsCount.textContent = String(state.records.length);
+      els.visibleCount.textContent = String(state.filteredRecords.length);
+      els.cacheCount.textContent = String(Object.keys(state.artCache).length);
+    }
+
+    function renderColumns() {
+      els.columns.innerHTML = '';
+      state.headers.forEach(header => {
+        const badge = document.createElement('div');
+        badge.className = 'badge';
+        badge.textContent = header;
+        els.columns.appendChild(badge);
+      });
+    }
+
+    function renderSongList() {
+      els.songList.innerHTML = '';
+
+      if (!state.filteredRecords.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'No rows match your search.';
+        els.songList.appendChild(empty);
+        return;
+      }
+
+      state.filteredRecords.forEach((record, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'song-item' + (getSelectedRecord()?._row === record._row ? ' active' : '');
+        button.addEventListener('click', () => {
+          state.selectedIndex = index;
+          renderAll();
+        });
+
+        const title = document.createElement('div');
+        title.className = 'song-title';
+        title.textContent = record._track || 'Untitled track';
+
+        const artist = document.createElement('div');
+        artist.className = 'song-meta';
+        artist.textContent = record._artist || 'Unknown artist';
+
+        const album = document.createElement('div');
+        album.className = 'song-album';
+        album.textContent = record._album || 'Unknown album';
+
+        const badges = document.createElement('div');
+        badges.className = 'badge-row';
+        badges.style.marginTop = '8px';
+
+        if (record._bpm) {
+          const bpm = document.createElement('div');
+          bpm.className = 'badge';
+          bpm.textContent = record._bpm + ' BPM';
+          badges.appendChild(bpm);
+        }
+        if (record._key) {
+          const key = document.createElement('div');
+          key.className = 'badge';
+          key.textContent = record._key;
+          badges.appendChild(key);
+        }
+
+        const hasArt = Boolean((state.artCache[record._albumKey] && state.artCache[record._albumKey].image) || record._artwork);
+        const art = document.createElement('div');
+        art.className = 'badge' + (hasArt ? ' dark' : '');
+        art.textContent = hasArt ? 'Artwork' : 'No art';
+        badges.appendChild(art);
+
+        button.appendChild(title);
+        button.appendChild(artist);
+        button.appendChild(album);
+        button.appendChild(badges);
+        els.songList.appendChild(button);
+      });
+    }
+
+    function renderPreview() {
+      const record = getSelectedRecord();
+      if (!record) {
+        els.previewEmpty.classList.remove('hidden');
+        els.previewArea.classList.add('hidden');
+        return;
+      }
+
+      els.previewEmpty.classList.add('hidden');
+      els.previewArea.classList.remove('hidden');
+
+      const meta = state.artCache[record._albumKey] || null;
+      const selectedAlbumArt = (meta && meta.image) || record._artwork || '';
+
+      els.artBox.innerHTML = '';
+      if (selectedAlbumArt) {
+        const img = document.createElement('img');
+        img.src = selectedAlbumArt;
+        img.alt = record._album || 'Album artwork';
+        img.onerror = () => {
+          els.artBox.innerHTML = '<div>Image failed to load</div>';
+        };
+        els.artBox.appendChild(img);
+      } else {
+        const div = document.createElement('div');
+        div.textContent = 'No artwork yet';
+        els.artBox.appendChild(div);
+      }
+
+      els.trackTitle.textContent = record._track || 'Untitled track';
+      els.artistAlbum.textContent = (record._artist || 'Unknown artist') + ' — ' + (record._album || 'Unknown album');
+
+      els.previewBadges.innerHTML = '';
+      if (record._bpm) {
+        const bpm = document.createElement('div');
+        bpm.className = 'badge dark';
+        bpm.textContent = record._bpm + ' BPM';
+        els.previewBadges.appendChild(bpm);
+      }
+      if (record._key) {
+        const key = document.createElement('div');
+        key.className = 'badge';
+        key.textContent = record._key;
+        els.previewBadges.appendChild(key);
+      }
+      const linked = document.createElement('div');
+      linked.className = 'badge';
+      linked.textContent = 'Album rows linked';
+      els.previewBadges.appendChild(linked);
+
+      const details = [];
+      if (meta && meta.title) details.push(['Discogs result', meta.title]);
+      if (meta && meta.year) details.push(['Year', meta.year]);
+      if (meta && meta.label) details.push(['Label', meta.label]);
+      if (record._artwork) details.push(['Artwork field', record._artwork]);
+
+      els.previewDetails.innerHTML = '';
+      details.forEach(([label, value]) => {
+        const line = document.createElement('div');
+        line.className = 'detail-line';
+        line.innerHTML = '<strong>' + label + ':</strong> ' + String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        els.previewDetails.appendChild(line);
+      });
+
+      els.fetchOneBtn.disabled = state.busyAlbumKey === record._albumKey;
+      els.fetchOneBtn.textContent = state.busyAlbumKey === record._albumKey ? 'Fetching...' : 'Fetch artwork for this album';
+    }
+
+    function renderAll() {
+      state.filteredRecords = getFilteredRecords();
+      if (state.selectedIndex >= state.filteredRecords.length) state.selectedIndex = 0;
+      updateCounts();
+      renderColumns();
+      renderSongList();
+      renderPreview();
+      updateModeButtons();
+    }
+
+    function updateModeButtons() {
+      const release = state.fetchMode === 'release';
+      els.modeRelease.className = release ? 'primary' : '';
+      els.modeMaster.className = release ? '' : 'primary';
+    }
+
+    function updateAlbumArtworkForMatchingRows(targetAlbumKey, artworkUrl) {
+      const artworkHeader = getArtworkHeaderName(state.headers);
+      state.headers = ensureArtworkColumn(state.headers);
+      state.records = state.records.map(row => {
+        const tempHeaderMap = normalizeHeaderMap(Object.keys(row));
+        const artist = getValue(row, tempHeaderMap, ['Artist', 'Album Artist', 'artist']);
+        const album = getValue(row, tempHeaderMap, ['Album']);
+        const albumKey = buildAlbumKey(artist, album);
+        if (albumKey !== targetAlbumKey) return row;
+        return { ...row, [artworkHeader]: artworkUrl };
+      });
+    }
+
+    async function fetchArtworkForRecord(record) {
+      if (!record) return;
+      if (!els.token.value.trim()) {
+        setStatus('Add your Discogs personal access token first.');
+        return;
+      }
+      if (!record._artist || !record._album) {
+        setStatus('The selected row needs Artist and Album values.');
+        return;
+      }
+
+      const albumKey = record._albumKey;
+      state.busyAlbumKey = albumKey;
+      renderAll();
+      setStatus('Searching Discogs for ' + record._artist + ' — ' + record._album + '...');
+
+      try {
+        const encodedArtist = encodeURIComponent(record._artist);
+        const encodedAlbum = encodeURIComponent(record._album);
+        const endpoint = state.fetchMode === 'master'
+          ? 'https://api.discogs.com/database/search?release_title=' + encodedAlbum + '&artist=' + encodedArtist + '&type=master'
+          : 'https://api.discogs.com/database/search?release_title=' + encodedAlbum + '&artist=' + encodedArtist + '&type=release';
+
+        const response = await fetch(endpoint, {
+          headers: {
+            'Authorization': 'Discogs token=' + els.token.value.trim(),
+            'User-Agent': els.ua.value.trim() || 'CSVArtworkGrabber/1.0.1 +https://example.local'
+          }
+        });
+
+        if (!response.ok) throw new Error('Discogs returned ' + response.status + '.');
+
+        const data = await response.json();
+        const results = Array.isArray(data && data.results) ? data.results : [];
+        const best = results.find(item => item.cover_image || item.thumb) || null;
+
+        if (!best) {
+          state.artCache[albumKey] = {
+            image: '',
+            title: 'No image found',
+            sourceUrl: '',
+            year: '',
+            label: '',
+            id: ''
+          };
+          setStatus('No artwork found for ' + record._artist + ' — ' + record._album + '.');
+          return;
+        }
+
+        const artworkUrl = best.cover_image || best.thumb || '';
+        state.artCache[albumKey] = {
+          image: artworkUrl,
+          title: best.title || (record._artist + ' - ' + record._album),
+          sourceUrl: best.resource_url || '',
+          year: best.year || '',
+          label: Array.isArray(best.label) ? best.label.join(', ') : (best.label || ''),
+          id: best.id || ''
+        };
+
+        updateAlbumArtworkForMatchingRows(albumKey, artworkUrl);
+        setStatus('Artwork loaded for ' + record._artist + ' — ' + record._album + '.');
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : 'Artwork lookup failed.');
+      } finally {
+        state.busyAlbumKey = '';
+        renderAll();
+      }
+    }
+
+    async function fetchArtworkForVisibleAlbums() {
+      const uniqueAlbums = [];
+      const seen = new Set();
+      for (const record of state.filteredRecords) {
+        if (!record._artist || !record._album) continue;
+        if (seen.has(record._albumKey)) continue;
+        seen.add(record._albumKey);
+        uniqueAlbums.push(record);
+      }
+
+      if (!uniqueAlbums.length) {
+        setStatus('No visible rows have both Artist and Album values.');
+        return;
+      }
+
+      for (const record of uniqueAlbums) {
+        await fetchArtworkForRecord(record);
+        await new Promise(resolve => setTimeout(resolve, 1100));
+      }
+    }
+
+    function downloadUpdatedCsv() {
+      if (!state.headers.length || !state.records.length) {
+        setStatus('Load a CSV first.');
+        return;
+      }
+
+      const artworkHeader = getArtworkHeaderName(state.headers);
+      const finalHeaders = ensureArtworkColumn(state.headers);
+
+      const csv = toCsv(finalHeaders, state.records.map(record => {
+        const clean = {};
+        finalHeaders.forEach(header => {
+          if (header === artworkHeader) {
+            clean[header] = record[artworkHeader] || '';
+          } else {
+            clean[header] = record[header] ?? '';
+          }
+        });
+        return clean;
+      }));
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = state.csvFileName.replace(/\.csv$/i, '') + '_with_artwork.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+
+      setStatus('Exported ' + state.records.length + ' rows with artwork in the Artwork column.');
+    }
+
+    function handleCsvUpload(file) {
+      if (!file) return;
+      state.csvFileName = file.name || 'library.csv';
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '');
+        const parsed = parseCsv(text);
+        state.headers = ensureArtworkColumn(parsed.headers);
+        state.records = parsed.records.map(record => {
+          const artworkHeader = getArtworkHeaderName(state.headers);
+          if (record[artworkHeader] === undefined) {
+            record[artworkHeader] = '';
+          }
+          return record;
+        });
+        state.artCache = {};
+        state.selectedIndex = 0;
+        setStatus('Loaded ' + parsed.records.length + ' rows from ' + file.name + '.');
+        renderAll();
+      };
+      reader.readAsText(file);
+    }
+
+    els.loadBtn.addEventListener('click', () => els.csvFile.click());
+    els.csvFile.addEventListener('change', (e) => handleCsvUpload(e.target.files && e.target.files[0]));
+    els.exportBtn.addEventListener('click', downloadUpdatedCsv);
+    els.clearBtn.addEventListener('click', () => {
+      state.artCache = {};
+      setStatus('Artwork cache cleared.');
+      renderAll();
+    });
+    els.modeRelease.addEventListener('click', () => {
+      state.fetchMode = 'release';
+      renderAll();
+    });
+    els.modeMaster.addEventListener('click', () => {
+      state.fetchMode = 'master';
+      renderAll();
+    });
+    els.fetchOneBtn.addEventListener('click', () => fetchArtworkForRecord(getSelectedRecord()));
+    els.fetchVisibleBtn.addEventListener('click', fetchArtworkForVisibleAlbums);
+    els.search.addEventListener('input', () => {
+      state.selectedIndex = 0;
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
